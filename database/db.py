@@ -4,7 +4,7 @@ from pathlib import Path
 
 from werkzeug.security import generate_password_hash
 
-DB_PATH = Path(__file__).resolve().parent.parent / "expense_tracker.db"
+DB_PATH = Path(__file__).resolve().parent.parent / "spendly.db"
 
 
 def get_db():
@@ -40,6 +40,28 @@ def init_db():
                     created_at  TEXT DEFAULT (datetime('now'))
                 )
             """)
+    finally:
+        conn.close()
+
+
+def create_user(name, email, password):
+    """Insert a user and return the new id, or None if the email is taken.
+
+    The email must already be normalised: UNIQUE is case-sensitive.
+    """
+    password_hash = generate_password_hash(password)
+
+    conn = get_db()
+    try:
+        with conn:
+            return conn.execute(
+                "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
+                (name, email, password_hash),
+            ).lastrowid
+    except sqlite3.IntegrityError as error:
+        if "users.email" in str(error):
+            return None
+        raise
     finally:
         conn.close()
 
