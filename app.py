@@ -23,6 +23,14 @@ with app.app_context():
     seed_db()
 
 
+@app.after_request
+def no_store_auth_pages(response):
+    # Stop the Back button showing a saved sign-in or register form.
+    if request.endpoint in ("login", "register"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 # ------------------------------------------------------------------ #
 # Routes                                                              #
 # ------------------------------------------------------------------ #
