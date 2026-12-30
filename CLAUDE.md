@@ -6,16 +6,18 @@ Architecture
 spendly/
 ├── app.py              # All routes — single file, no blueprints
 ├── database/
-│   └── db.py           # SQLite helpers: get_db(), init_db(), seed_db(), create_user(), get_user_by_email()
+│   └── db.py           # Schema, seed data, CATEGORIES and all queries
 ├── templates/
 │   ├── base.html       # Shared layout — all templates must extend this
 │   └── *.html          # One template per page
 ├── static/
 │   ├── css/
 │   │   ├── style.css       # Global styles
-│   │   └── landing.css     # Landing-page-only styles
+│   │   ├── landing.css     # Landing-page-only styles
+│   │   ├── profile.css     # Profile-page styles
+│   │   └── expense.css     # Add/edit form styles
 │   └── js/
-│       └── main.js         # Vanilla JS only
+│       └── main.js         # Vanilla JS only (confirm prompt for data-confirm forms)
 ├── tests/              # pytest tests
 └── requirements.txt
 Where things belong:
@@ -69,18 +71,20 @@ GET, POST /login	Implemented — renders login.html, signs the user in
 GET /logout	Implemented — clears the session, redirects to /
 GET /terms	Implemented — renders terms.html
 GET /privacy	Implemented — renders privacy.html
-GET /profile	Stub — Step 4
-GET /expenses/add	Stub — Step 7
-GET /expenses/<id>/edit	Stub — Step 8
-GET /expenses/<id>/delete	Stub — Step 9
-Do not implement a stub route unless the active task explicitly targets that step.
+GET /profile	Implemented — the signed-in user's details and expenses, filtered by ?from=&to=
+GET, POST /expenses/add	Implemented — renders expense_form.html, saves the expense
+GET, POST /expenses/<id>/edit	Implemented — renders expense_form.html pre-filled, saves changes
+POST /expenses/<id>/delete	Implemented — POST only, deletes the expense
+Steps 1–9 are complete; specs are in .claude/specs/.
 
 Warnings and things to avoid
-Never use raw string returns for stub routes once a step is implemented — always render a template
+Never return raw strings from routes — render a template or redirect
 Never hardcode URLs in templates — always use url_for()
 Never put DB logic in route functions — it belongs in database/db.py
 Never install new packages mid-feature without flagging it — keep requirements.txt in sync
 Never use JS frameworks — the frontend is intentionally vanilla
-database/db.py provides only get_db(), init_db(), seed_db(), create_user() and get_user_by_email() — do not assume other helpers exist
+Every expense query must filter by user_id; another user's expense is a 404
+Every signed-in route uses @login_required; every expense POST calls check_csrf() and its form sends csrf_token
+Tests must use the temporary database from tests/conftest.py; never commit .db files
 FK enforcement is manual — SQLite foreign keys are off by default; get_db() must run PRAGMA foreign_keys = ON on every connection
 The app runs on port 5001, not the Flask default 5000 — don't change this
