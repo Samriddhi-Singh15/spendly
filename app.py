@@ -6,6 +6,7 @@ import secrets
 
 from flask import (
     Flask,
+    abort,
     flash,
     g,
     redirect,
@@ -17,6 +18,8 @@ from flask import (
 from werkzeug.security import check_password_hash
 
 from database.db import (
+    CATEGORIES,
+    create_expense,
     create_user,
     get_category_totals,
     get_expenses,
@@ -28,6 +31,10 @@ from database.db import (
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+MAX_AMOUNT = 10_000_000
+MAX_DESCRIPTION = 200
 
 with app.app_context():
     init_db()
@@ -37,7 +44,7 @@ with app.app_context():
 @app.after_request
 def no_store_auth_pages(response):
     # Stop the Back button showing a saved form or profile page.
-    if request.endpoint in ("login", "register", "profile"):
+    if request.endpoint in ("login", "register", "profile", "add_expense"):
         response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -66,6 +73,65 @@ def login_required(view):
         return view(*args, **kwargs)
 
     return wrapped
+
+
+def csrf_token():
+    """Return this session's CSRF token, creating it on first use."""
+    if "csrf_token" not in session:
+        session["csrf_token"] = secrets.token_hex(16)
+    return session["csrf_token"]
+
+
+app.jinja_env.globals["csrf_token"] = csrf_token
+
+
+def check_csrf():
+    expected = session.get("csrf_token", "")
+    sent = request.form.get("csrf_token", "")
+    if not expected or not secrets.compare_digest(sent.encode(), expected.encode()):
+        abort(400)
+
+
+def read_expense_form(form):
+    """Return (values, error) for a submitted expense form.
+
+    values holds what to save, or what was typed if there is an error.
+    """
+    values = {
+        key: form.get(key, "").strip()
+        for key in ("amount", "category", "date", "description")
+    }
+    amount = values["amount"]
+
+    if not all((amount, values["category"], values["date"])):
+        error = "Amount, category and date are required."
+    elif not re.fullmatch(r"\d+(\.\d{0,2})?|\.\d{1,2}", amount, re.ASCII):
+        error = "Enter the amount as a number with up to 2 decimals."
+    elif not 0 < float(amount) <= MAX_AMOUNT:
+        error = f"Amount must be more than 0 and at most {MAX_AMOUNT:,}."
+    elif values["category"] not in CATEGORIES:
+        error = "Choose a category from the list."
+    elif parse_date(values["date"]) is None:
+        error = "Enter a valid date."
+    elif len(values["description"]) > MAX_DESCRIPTION:
+        error = f"Description must be at most {MAX_DESCRIPTION} characters."
+    else:
+        values["amount"] = float(amount)
+        return values, None
+    return values, error
+
+
+def expense_page(title, submit_label, values, error=None):
+    page = render_template(
+        "expense_form.html",
+        title=title,
+        submit_label=submit_label,
+        values=values,
+        error=error,
+        categories=CATEGORIES,
+        max_description=MAX_DESCRIPTION,
+    )
+    return page, 400 if error else 200
 
 
 def profile_header(user):
@@ -218,9 +284,20 @@ def profile():
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
 
-@app.route("/expenses/add")
+@app.route("/expenses/add", methods=["GET", "POST"])
+@login_required
 def add_expense():
-    return "Add expense — coming in Step 7"
+    values, error = {"date": datetime.date.today().isoformat()}, None
+
+    if request.method == "POST":
+        check_csrf()
+        values, error = read_expense_form(request.form)
+        if not error:
+            create_expense(g.user["id"], **values)
+            flash("Expense added.", "success")
+            return redirect(url_for("profile"))
+
+    return expense_page("Add expense", "Save expense", values, error)
 
 
 @app.route("/expenses/<int:id>/edit")

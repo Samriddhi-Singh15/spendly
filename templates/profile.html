@@ -11,7 +11,7 @@
 {% block content %}
 <section class="profile-section">
 
-    {% for message in get_flashed_messages(category_filter=["welcome"]) %}
+    {% for message in get_flashed_messages(category_filter=["welcome", "success"]) %}
     <div class="auth-success" role="status">{{ message }}</div>
     {% endfor %}
 
@@ -24,6 +24,7 @@
                 <span>Member since {{ user.member_since }}</span>
             </p>
         </div>
+        <a href="{{ url_for('add_expense') }}" class="btn-primary profile-add">Add expense</a>
     </header>
 
     <form class="profile-card profile-filter" method="get" action="{{ url_for('profile') }}">
@@ -90,7 +91,8 @@
             {% else %}
             <p class="profile-empty">
                 {% if filtered %}No expenses in these dates.
-                {% else %}No transactions yet. Your expenses will appear here once they are recorded.{% endif %}
+                {% else %}No transactions yet. Your expenses will appear here once they are recorded.
+                <a href="{{ url_for('add_expense') }}" class="profile-link">Add your first expense</a>{% endif %}
             </p>
             {% endif %}
         </div>

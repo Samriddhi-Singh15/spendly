@@ -6,6 +6,16 @@ from werkzeug.security import generate_password_hash
 
 DB_PATH = Path(__file__).resolve().parent.parent / "spendly.db"
 
+CATEGORIES = (
+    "Food",
+    "Transport",
+    "Bills",
+    "Health",
+    "Entertainment",
+    "Shopping",
+    "Other",
+)
+
 
 def get_db():
     """Return a new connection. The caller is responsible for closing it."""
@@ -122,6 +132,20 @@ def get_category_totals(user_id, start=None, end=None):
             " GROUP BY category ORDER BY amount DESC, name",
             (user_id, start, start, end, end),
         ).fetchall()
+    finally:
+        conn.close()
+
+
+def create_expense(user_id, amount, category, date, description):
+    """Insert an expense for this user and return its id."""
+    conn = get_db()
+    try:
+        with conn:
+            return conn.execute(
+                "INSERT INTO expenses (user_id, amount, category, date, description)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (user_id, amount, category, date, description),
+            ).lastrowid
     finally:
         conn.close()
 

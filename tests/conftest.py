@@ -36,3 +36,19 @@ def app(tmp_path, monkeypatch):
     database.db.seed_db()
     monkeypatch.setitem(flask_app.config, "TESTING", True)
     return flask_app
+
+
+@pytest.fixture
+def new_user(client):
+    """Create a user, sign them in and return their id."""
+    user_id = database.db.create_user("Owner", "owner@example.com", "password123")
+    client.post("/login", data={"email": "owner@example.com", "password": "password123"})
+    return user_id
+
+
+@pytest.fixture
+def csrf(client, new_user):
+    """The signed-in user's CSRF token, as a form would carry it."""
+    client.get("/expenses/add")
+    with client.session_transaction() as session:
+        return session["csrf_token"]

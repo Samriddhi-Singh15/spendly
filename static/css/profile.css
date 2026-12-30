@@ -36,7 +36,16 @@
     max-width: 14rem;
 }
 
+.profile-add { margin-left: auto; white-space: nowrap; }
+
+.profile-link {
+    color: var(--accent);
+    font-weight: 500;
+    text-decoration: underline;
+}
+
 .profile-user {
+    flex-wrap: wrap;
     display: flex;
     align-items: center;
     gap: 1rem;
