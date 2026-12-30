@@ -1,3 +1,4 @@
+import datetime
 import os
 import re
 import secrets
@@ -29,6 +30,13 @@ def no_store_auth_pages(response):
     if request.endpoint in ("login", "register", "profile"):
         response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@app.template_filter("display_date")
+def display_date(value):
+    """Turn an ISO date such as 2026-12-30 into 30 Dec 2026."""
+    day = datetime.date.fromisoformat(value)
+    return f"{day.day} {day:%b %Y}"
 
 
 # ------------------------------------------------------------------ #

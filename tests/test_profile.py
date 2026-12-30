@@ -2,6 +2,8 @@
 
 import re
 
+from flask import render_template
+
 
 def sign_in(client):
     return client.post(
@@ -64,3 +66,28 @@ def test_profile_is_not_cached(client):
     sign_in(client)
 
     assert client.get("/profile").headers["Cache-Control"] == "no-store"
+
+
+def test_dates_are_readable(client):
+    html = profile_html(client)
+
+    assert "30 Dec 2026" in html
+    assert 'datetime="2026-12-30"' in html
+
+
+def test_empty_state(app):
+    with app.test_request_context():
+        html = render_template(
+            "profile.html",
+            user={"name": "New", "initials": "N", "email": "new@spendly.com",
+                  "member_since": "December 2026"},
+            stats={"total": 0, "count": 0, "top_category": None},
+            transactions=[],
+            categories=[],
+        )
+
+    assert "No transactions yet." in html
+    assert "No spending to break down yet." in html
+    assert "None yet" in html
+    for absent in ("<table", "<progress", "/expenses/add"):
+        assert absent not in html

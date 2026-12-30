@@ -11,71 +11,82 @@
 {% block content %}
 <section class="profile-section">
 
-    <div class="profile-card profile-user">
+    <header class="profile-user">
         <div class="profile-avatar" aria-hidden="true">{{ user.initials }}</div>
         <div class="profile-identity">
             <h1 class="profile-name">{{ user.name }}</h1>
-            <p class="profile-meta">{{ user.email }}</p>
-            <p class="profile-meta">Member since {{ user.member_since }}</p>
+            <p class="profile-meta">
+                <span>{{ user.email }}</span>
+                <span>Member since {{ user.member_since }}</span>
+            </p>
         </div>
-    </div>
+    </header>
 
-    <dl class="profile-stats">
-        <div class="profile-card">
+    <dl class="profile-card profile-summary">
+        <div class="profile-total">
             <dt class="profile-label">Total spent</dt>
             <dd class="profile-value">{{ rupees(stats.total) }}</dd>
         </div>
-        <div class="profile-card">
+        <div>
             <dt class="profile-label">Transactions</dt>
             <dd class="profile-value">{{ stats.count }}</dd>
         </div>
-        <div class="profile-card">
+        <div>
             <dt class="profile-label">Top category</dt>
-            <dd class="profile-value">{{ stats.top_category }}</dd>
+            <dd class="profile-value">{{ stats.top_category or "None yet" }}</dd>
         </div>
     </dl>
 
     <div class="profile-columns">
         <div class="profile-card">
-            <h2 class="profile-heading">Recent transactions</h2>
-            <div class="profile-table-wrap">
-                <table class="profile-table">
-                    <thead>
-                        <tr>
-                            <th scope="col">Date</th>
-                            <th scope="col">Description</th>
-                            <th scope="col">Category</th>
-                            <th scope="col" class="profile-amount">Amount</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for item in transactions %}
-                        <tr>
-                            <td class="profile-date">{{ item.date }}</td>
-                            <td>{{ item.description }}</td>
-                            <td><span class="profile-badge">{{ item.category }}</span></td>
-                            <td class="profile-amount">{{ rupees(item.amount) }}</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
+            <h2 class="profile-heading" id="transactions-heading">Recent transactions</h2>
+            {% if transactions %}
+            <table class="profile-table" aria-labelledby="transactions-heading">
+                <thead>
+                    <tr>
+                        <th scope="col">Date</th>
+                        <th scope="col">Description</th>
+                        <th scope="col" class="profile-amount">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in transactions %}
+                    <tr>
+                        <td class="profile-date">
+                            <time datetime="{{ item.date }}">{{ item.date|display_date }}</time>
+                        </td>
+                        <td class="profile-description">
+                            <div>{{ item.description }}</div>
+                            <span class="profile-badge">{{ item.category }}</span>
+                        </td>
+                        <td class="profile-amount">{{ rupees(item.amount) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p class="profile-empty">No transactions yet. Your expenses will appear here once they are recorded.</p>
+            {% endif %}
         </div>
 
         <div class="profile-card">
             <h2 class="profile-heading">By category</h2>
+            {% if categories and stats.total %}
             <ul class="profile-breakdown">
                 {% for category in categories %}
                 <li>
                     <div class="profile-breakdown-row">
-                        <span>{{ category.name }}</span>
-                        <span>{{ rupees(category.amount) }}</span>
+                        <span class="profile-category">{{ category.name }}</span>
+                        <span class="profile-amount">{{ rupees(category.amount) }}</span>
                     </div>
                     <progress class="profile-bar" max="{{ stats.total }}" value="{{ category.amount }}"
                               aria-label="{{ category.name }} share of total spending"></progress>
                 </li>
                 {% endfor %}
             </ul>
+            {% else %}
+            <p class="profile-empty">No spending to break down yet.</p>
+            {% endif %}
         </div>
     </div>
 
