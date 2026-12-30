@@ -26,6 +26,25 @@
         </div>
     </header>
 
+    <form class="profile-card profile-filter" method="get" action="{{ url_for('profile') }}">
+        <div class="profile-field">
+            <label class="profile-label" for="from">From</label>
+            <input class="form-input" type="date" id="from" name="from" value="{{ filters.get('from', '') }}">
+        </div>
+        <div class="profile-field">
+            <label class="profile-label" for="to">To</label>
+            <input class="form-input" type="date" id="to" name="to" value="{{ filters.get('to', '') }}">
+        </div>
+        <button type="submit" class="btn-primary">Filter</button>
+        {% if filtered or error %}
+        <a href="{{ url_for('profile') }}" class="btn-ghost">Clear</a>
+        {% endif %}
+    </form>
+
+    {% if error %}
+    <div class="auth-error" role="alert">{{ error }}</div>
+    {% endif %}
+
     <dl class="profile-card profile-summary">
         <div class="profile-total">
             <dt class="profile-label">Total spent</dt>
@@ -69,7 +88,10 @@
                 </tbody>
             </table>
             {% else %}
-            <p class="profile-empty">No transactions yet. Your expenses will appear here once they are recorded.</p>
+            <p class="profile-empty">
+                {% if filtered %}No expenses in these dates.
+                {% else %}No transactions yet. Your expenses will appear here once they are recorded.{% endif %}
+            </p>
             {% endif %}
         </div>
 

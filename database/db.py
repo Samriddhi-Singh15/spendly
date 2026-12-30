@@ -93,28 +93,34 @@ def get_user_by_id(user_id):
         conn.close()
 
 
-def get_expenses(user_id):
-    """Return this user's expenses, newest first."""
+def get_expenses(user_id, start=None, end=None):
+    """Return this user's expenses, newest first.
+
+    start and end are optional ISO dates, both inclusive.
+    """
     conn = get_db()
     try:
         return conn.execute(
             "SELECT id, amount, category, date, description FROM expenses"
-            " WHERE user_id = ? ORDER BY date DESC, id DESC",
-            (user_id,),
+            " WHERE user_id = ?"
+            " AND (? IS NULL OR date >= ?) AND (? IS NULL OR date <= ?)"
+            " ORDER BY date DESC, id DESC",
+            (user_id, start, start, end, end),
         ).fetchall()
     finally:
         conn.close()
 
 
-def get_category_totals(user_id):
+def get_category_totals(user_id, start=None, end=None):
     """Return this user's spending per category, largest first."""
     conn = get_db()
     try:
         return conn.execute(
             "SELECT category AS name, ROUND(SUM(amount), 2) AS amount,"
             " COUNT(*) AS count FROM expenses WHERE user_id = ?"
+            " AND (? IS NULL OR date >= ?) AND (? IS NULL OR date <= ?)"
             " GROUP BY category ORDER BY amount DESC, name",
-            (user_id,),
+            (user_id, start, start, end, end),
         ).fetchall()
     finally:
         conn.close()

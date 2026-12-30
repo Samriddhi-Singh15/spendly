@@ -78,6 +78,31 @@ def profile_header(user):
     }
 
 
+def parse_date(value):
+    """Return the date for a YYYY-MM-DD string, or None if it isn't one."""
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value, re.ASCII):
+        return None
+    try:
+        return datetime.date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def date_range(args):
+    """Read ?from= and ?to= and return (start, end, error).
+
+    start and end are ISO strings or None. Both are None after an error.
+    """
+    values = [args.get(key, "").strip() for key in ("from", "to")]
+    if any(value and parse_date(value) is None for value in values):
+        return None, None, "Enter dates as YYYY-MM-DD."
+
+    start, end = (value or None for value in values)
+    if start and end and start > end:
+        return None, None, "The start date is after the end date."
+    return start, end, None
+
+
 def summarise(categories):
     """Headline figures from category totals ordered largest first."""
     return {
@@ -174,14 +199,18 @@ def privacy():
 @app.route("/profile")
 @login_required
 def profile():
-    categories = get_category_totals(g.user["id"])
+    start, end, error = date_range(request.args)
+    categories = get_category_totals(g.user["id"], start, end)
 
     return render_template(
         "profile.html",
         user=profile_header(g.user),
         stats=summarise(categories),
-        transactions=get_expenses(g.user["id"]),
+        transactions=get_expenses(g.user["id"], start, end),
         categories=categories,
+        filters=request.args,
+        filtered=bool(start or end),
+        error=error,
     )
 
 
