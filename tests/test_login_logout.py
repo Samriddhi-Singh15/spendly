@@ -179,3 +179,10 @@ def test_pages_load_when_signed_out(client, path):
 @pytest.mark.parametrize("path", ["/login", "/register"])
 def test_auth_pages_are_not_cached(client, path):
     assert client.get(path).headers["Cache-Control"] == "no-store"
+
+
+def test_login_page_shows_demo_account(client):
+    assert (
+        b"Try the demo: demo@spendly.com / demo123. "
+        b"This is a demo site, so data resets regularly."
+    ) in client.get("/login").data
