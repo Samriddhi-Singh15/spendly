@@ -3,6 +3,14 @@
 Spendly is a lightweight personal expense tracker. Create an account, record what
 you spend, and see where your money goes, in rupees.
 
+## Live demo
+
+<https://spendly-1-jsbi.onrender.com>
+
+Sign in with `demo@spendly.com` / `demo123`.
+
+The first load can take about a minute. This is a demo site, so data resets regularly.
+
 ## Features
 
 - Register, sign in and sign out
