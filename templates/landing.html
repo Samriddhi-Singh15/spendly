@@ -8,12 +8,6 @@
 
 {% block content %}
 
-{% for message in get_flashed_messages(category_filter=["welcome"]) %}
-<div class="lp-flash">
-    <div class="auth-success" role="status">{{ message }}</div>
-</div>
-{% endfor %}
-
 <section class="lp-hero">
     <div class="lp-badge">Free to use · No credit card needed</div>
     <h1 class="lp-title">

@@ -233,14 +233,3 @@
 }
 
 /* One-time message above the hero */
-.lp-flash {
-    background: var(--paper-card);
-    padding: 1rem 1rem 0;
-}
-
-.lp-flash .auth-success {
-    max-width: var(--auth-width);
-    margin: 0 auto;
-    text-align: center;
-    overflow-wrap: anywhere;
-}
