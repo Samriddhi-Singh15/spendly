@@ -36,9 +36,9 @@ def test_demo_sign_in_shows_name_and_welcome_once(client):
     response = sign_in(client)
 
     assert response.status_code == 302
-    assert response.location == "/"
+    assert response.location == "/profile"
 
-    first = client.get("/")
+    first = client.get("/profile")
     assert first.data.count(b"Welcome back, Demo User!") == 1
     assert (
         b'<div class="auth-success" role="status">Welcome back, Demo User!</div>'
@@ -46,7 +46,7 @@ def test_demo_sign_in_shows_name_and_welcome_once(client):
     )
 
     # Check the navbar once the message, which also holds the name, has gone.
-    second = client.get("/")
+    second = client.get("/profile")
     assert b"Welcome back" not in second.data
     assert b'<span class="nav-user">Demo User</span>' in second.data
     assert b"Sign out" in second.data
@@ -57,7 +57,7 @@ def test_session_holds_only_user_id_and_name(client):
         session["leftover"] = "old"
 
     sign_in(client)
-    client.get("/")  # consume the flashed welcome message
+    client.get("/profile")  # consume the flashed welcome message
 
     user = database.db.get_user_by_email(DEMO_EMAIL)
     assert session_data(client) == {"user_id": user["id"], "user_name": "Demo User"}
@@ -134,7 +134,7 @@ def test_signed_in_user_is_redirected_from_auth_pages(client, path):
     response = client.get(path)
 
     assert response.status_code == 302
-    assert response.location == "/"
+    assert response.location == "/profile"
 
 
 def test_signed_in_user_cannot_register_another_account(client):
@@ -143,7 +143,7 @@ def test_signed_in_user_cannot_register_another_account(client):
     response = client.post("/register", data=register_data())
 
     assert response.status_code == 302
-    assert response.location == "/"
+    assert response.location == "/profile"
     assert database.db.get_user_by_email("new@example.com") is None
 
 

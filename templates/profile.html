@@ -11,6 +11,10 @@
 {% block content %}
 <section class="profile-section">
 
+    {% for message in get_flashed_messages(category_filter=["welcome"]) %}
+    <div class="auth-success" role="status">{{ message }}</div>
+    {% endfor %}
+
     <header class="profile-user">
         <div class="profile-avatar" aria-hidden="true">{{ user.initials }}</div>
         <div class="profile-identity">

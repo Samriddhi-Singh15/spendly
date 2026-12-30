@@ -54,11 +54,12 @@ No database changes. The page does not query the database.
 **Create:**
 - `templates/profile.html` — extends `base.html` and loads `profile.css` through the `head` block
 
-**Modify:** none.
+**Modify:** `templates/landing.html` — the welcome message moves to the profile page.
 
 ## Files to change
 - `app.py` — the `/profile` route, the `display_date` template filter, and `Cache-Control: no-store` on it so the Back button does not show it after sign-out
-- `tests/test_login_logout.py` — shared fixtures move to `tests/conftest.py`
+- `tests/test_login_logout.py` — shared fixtures move to `tests/conftest.py`; sign-in now expects `/profile`
+- `templates/landing.html`, `static/css/landing.css` — remove the welcome message
 
 ## Files to create
 - `templates/profile.html`
@@ -80,10 +81,14 @@ No new dependencies.
 - Use `url_for()` for every internal link and redirect
 - Do not implement any expense route
 - Adding a link to the profile page in the navbar is not part of this step
-- Sign-in still lands on the landing page
+- Sign-in, and visiting `/login` or `/register` while signed in, redirect to `/profile` (this replaces the landing page destination in Step 3)
+- The one-time "Welcome back, <name>!" message shows on the profile page
+- The landing page stays reachable while signed in
 
 ## Definition of done
 - [ ] Visiting `/profile` while signed out redirects to `/login`
+- [ ] Signing in lands on `/profile` with the welcome message, gone on refresh
+- [ ] Visiting `/login` or `/register` while signed in redirects to `/profile`
 - [ ] Signing in as `demo@spendly.com` / `demo123` and visiting `/profile` shows all four sections
 - [ ] There are eight transactions and seven categories
 - [ ] Dates read like `30 Dec 2026`
