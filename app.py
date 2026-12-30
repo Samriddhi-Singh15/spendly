@@ -1,4 +1,5 @@
 import datetime
+import functools
 import os
 import re
 import secrets
@@ -6,6 +7,7 @@ import secrets
 from flask import (
     Flask,
     flash,
+    g,
     redirect,
     render_template,
     request,
@@ -14,7 +16,15 @@ from flask import (
 )
 from werkzeug.security import check_password_hash
 
-from database.db import create_user, get_db, get_user_by_email, init_db, seed_db
+from database.db import (
+    create_user,
+    get_category_totals,
+    get_expenses,
+    get_user_by_email,
+    get_user_by_id,
+    init_db,
+    seed_db,
+)
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
@@ -37,6 +47,44 @@ def display_date(value):
     """Turn an ISO date such as 2026-12-30 into 30 Dec 2026."""
     day = datetime.date.fromisoformat(value)
     return f"{day.day} {day:%b %Y}"
+
+
+# ------------------------------------------------------------------ #
+# Helpers                                                             #
+# ------------------------------------------------------------------ #
+
+def login_required(view):
+    """Send signed-out visitors to sign in, and load the user into g.user."""
+
+    @functools.wraps(view)
+    def wrapped(*args, **kwargs):
+        user_id = session.get("user_id")
+        g.user = get_user_by_id(user_id) if user_id else None
+        if g.user is None:
+            session.clear()
+            return redirect(url_for("login"))
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+def profile_header(user):
+    joined = datetime.datetime.fromisoformat(user["created_at"])
+    return {
+        "name": user["name"],
+        "initials": "".join(word[0] for word in user["name"].split()[:2]).upper(),
+        "email": user["email"],
+        "member_since": f"{joined:%B %Y}",
+    }
+
+
+def summarise(categories):
+    """Headline figures from category totals ordered largest first."""
+    return {
+        "total": sum(row["amount"] for row in categories),
+        "count": sum(row["count"] for row in categories),
+        "top_category": categories[0]["name"] if categories else None,
+    }
 
 
 # ------------------------------------------------------------------ #
@@ -124,47 +172,15 @@ def privacy():
 
 
 @app.route("/profile")
+@login_required
 def profile():
-    if not session.get("user_id"):
-        return redirect(url_for("login"))
-
-    # Sample data until Step 5 reads it from the database.
-    user = {
-        "name": "Demo User",
-        "initials": "DU",
-        "email": "demo@spendly.com",
-        "member_since": "December 2026",
-    }
-    stats = {"total": 5799.00, "count": 8, "top_category": "Bills"}
-    transactions = [
-        {"date": date, "description": description,
-         "category": category, "amount": amount}
-        for date, description, category, amount in (
-            ("2026-12-30", "Groceries", "Food", 980.00),
-            ("2026-12-25", "Miscellaneous", "Other", 150.00),
-            ("2026-12-21", "Clothes", "Shopping", 1299.00),
-            ("2026-12-17", "Movie tickets", "Entertainment", 350.00),
-            ("2026-12-13", "Pharmacy", "Health", 420.00),
-            ("2026-12-09", "Electricity bill", "Bills", 1850.00),
-            ("2026-12-05", "Metro card top-up", "Transport", 500.00),
-            ("2026-12-01", "Lunch", "Food", 250.00),
-        )
-    ]
-    categories = [
-        {"name": "Bills", "amount": 1850.00},
-        {"name": "Shopping", "amount": 1299.00},
-        {"name": "Food", "amount": 1230.00},
-        {"name": "Transport", "amount": 500.00},
-        {"name": "Health", "amount": 420.00},
-        {"name": "Entertainment", "amount": 350.00},
-        {"name": "Other", "amount": 150.00},
-    ]
+    categories = get_category_totals(g.user["id"])
 
     return render_template(
         "profile.html",
-        user=user,
-        stats=stats,
-        transactions=transactions,
+        user=profile_header(g.user),
+        stats=summarise(categories),
+        transactions=get_expenses(g.user["id"]),
         categories=categories,
     )
 

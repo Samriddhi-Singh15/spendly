@@ -81,6 +81,45 @@ def get_user_by_email(email):
         conn.close()
 
 
+def get_user_by_id(user_id):
+    """Return the user row for this id, or None."""
+    conn = get_db()
+    try:
+        return conn.execute(
+            "SELECT id, name, email, created_at FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+    finally:
+        conn.close()
+
+
+def get_expenses(user_id):
+    """Return this user's expenses, newest first."""
+    conn = get_db()
+    try:
+        return conn.execute(
+            "SELECT id, amount, category, date, description FROM expenses"
+            " WHERE user_id = ? ORDER BY date DESC, id DESC",
+            (user_id,),
+        ).fetchall()
+    finally:
+        conn.close()
+
+
+def get_category_totals(user_id):
+    """Return this user's spending per category, largest first."""
+    conn = get_db()
+    try:
+        return conn.execute(
+            "SELECT category AS name, ROUND(SUM(amount), 2) AS amount,"
+            " COUNT(*) AS count FROM expenses WHERE user_id = ?"
+            " GROUP BY category ORDER BY amount DESC, name",
+            (user_id,),
+        ).fetchall()
+    finally:
+        conn.close()
+
+
 def seed_db():
     """Insert a demo user and sample expenses, only if there are no users."""
     samples = [

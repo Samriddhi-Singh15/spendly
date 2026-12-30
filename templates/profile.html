@@ -60,7 +60,7 @@
                             <time datetime="{{ item.date }}">{{ item.date|display_date }}</time>
                         </td>
                         <td class="profile-description">
-                            <div>{{ item.description }}</div>
+                            <div>{{ item.description or item.category }}</div>
                             <span class="profile-badge">{{ item.category }}</span>
                         </td>
                         <td class="profile-amount">{{ rupees(item.amount) }}</td>
