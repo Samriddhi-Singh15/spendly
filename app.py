@@ -1,11 +1,14 @@
 import datetime
+import functools
 import os
 import re
 import secrets
 
 from flask import (
     Flask,
+    abort,
     flash,
+    g,
     redirect,
     render_template,
     request,
@@ -14,10 +17,29 @@ from flask import (
 )
 from werkzeug.security import check_password_hash
 
-from database.db import create_user, get_db, get_user_by_email, init_db, seed_db
+from database.db import (
+    CATEGORIES,
+    create_expense,
+    create_user,
+    delete_expense as delete_expense_row,
+    get_category_totals,
+    get_expense,
+    get_expenses,
+    get_user_by_email,
+    get_user_by_id,
+    init_db,
+    seed_db,
+    update_expense,
+)
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+MAX_AMOUNT = 10_000_000
+MAX_DESCRIPTION = 200
+# The largest id SQLite can hold; anything longer is a plain 404.
+EXPENSE_ID = "<int(max=9223372036854775807):expense_id>"
 
 with app.app_context():
     init_db()
@@ -27,7 +49,7 @@ with app.app_context():
 @app.after_request
 def no_store_auth_pages(response):
     # Stop the Back button showing a saved form or profile page.
-    if request.endpoint in ("login", "register", "profile"):
+    if request.endpoint in ("login", "register", "profile", "add_expense", "edit_expense"):
         response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -37,6 +59,128 @@ def display_date(value):
     """Turn an ISO date such as 2026-12-30 into 30 Dec 2026."""
     day = datetime.date.fromisoformat(value)
     return f"{day.day} {day:%b %Y}"
+
+
+# ------------------------------------------------------------------ #
+# Helpers                                                             #
+# ------------------------------------------------------------------ #
+
+def login_required(view):
+    """Send signed-out visitors to sign in, and load the user into g.user."""
+
+    @functools.wraps(view)
+    def wrapped(*args, **kwargs):
+        user_id = session.get("user_id")
+        g.user = get_user_by_id(user_id) if user_id else None
+        if g.user is None:
+            session.clear()
+            return redirect(url_for("login"))
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+def csrf_token():
+    """Return this session's CSRF token, creating it on first use."""
+    if "csrf_token" not in session:
+        session["csrf_token"] = secrets.token_hex(16)
+    return session["csrf_token"]
+
+
+app.jinja_env.globals["csrf_token"] = csrf_token
+
+
+def check_csrf():
+    expected = session.get("csrf_token", "")
+    sent = request.form.get("csrf_token", "")
+    if not expected or not secrets.compare_digest(sent.encode(), expected.encode()):
+        abort(400)
+
+
+def read_expense_form(form):
+    """Return (values, error) for a submitted expense form.
+
+    values holds what to save, or what was typed if there is an error.
+    """
+    values = {
+        key: form.get(key, "").strip()
+        for key in ("amount", "category", "date", "description")
+    }
+    amount = values["amount"]
+
+    if not all((amount, values["category"], values["date"])):
+        error = "Amount, category and date are required."
+    elif not re.fullmatch(r"\d+(\.\d{0,2})?|\.\d{1,2}", amount, re.ASCII):
+        error = "Enter the amount as a number with up to 2 decimals."
+    elif not 0 < float(amount) <= MAX_AMOUNT:
+        error = f"Amount must be more than 0 and at most {MAX_AMOUNT:,}."
+    elif values["category"] not in CATEGORIES:
+        error = "Choose a category from the list."
+    elif parse_date(values["date"]) is None:
+        error = "Enter a valid date."
+    elif len(values["description"]) > MAX_DESCRIPTION:
+        error = f"Description must be at most {MAX_DESCRIPTION} characters."
+    else:
+        values["amount"] = float(amount)
+        return values, None
+    return values, error
+
+
+def expense_page(title, submit_label, values, error=None):
+    page = render_template(
+        "expense_form.html",
+        title=title,
+        submit_label=submit_label,
+        values=values,
+        error=error,
+        categories=CATEGORIES,
+        max_description=MAX_DESCRIPTION,
+    )
+    return page, 400 if error else 200
+
+
+def profile_header(user):
+    joined = datetime.datetime.fromisoformat(user["created_at"])
+    return {
+        "name": user["name"],
+        "initials": "".join(word[0] for word in user["name"].split()[:2]).upper(),
+        "email": user["email"],
+        "member_since": f"{joined:%B %Y}",
+    }
+
+
+def parse_date(value):
+    """Return the date for a YYYY-MM-DD string, or None if it isn't one."""
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value, re.ASCII):
+        return None
+    try:
+        return datetime.date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def date_range(args):
+    """Read ?from= and ?to= and return (start, end, error).
+
+    start and end are ISO strings or None. Both are None after an error.
+    """
+    values = [args.get(key, "").strip() for key in ("from", "to")]
+    if any(value and parse_date(value) is None for value in values):
+        return None, None, "Enter dates as YYYY-MM-DD."
+
+    start, end = (value or None for value in values)
+    if start and end and start > end:
+        return None, None, "The start date is after the end date."
+    return start, end, None
+
+
+def summarise(categories):
+    """Headline figures from category totals ordered largest first."""
+    return {
+        "total": sum(row["amount"] for row in categories),
+        "count": sum(row["count"] for row in categories),
+        "top_category": categories[0]["name"] if categories else None,
+    }
 
 
 # ------------------------------------------------------------------ #
@@ -124,68 +268,70 @@ def privacy():
 
 
 @app.route("/profile")
+@login_required
 def profile():
-    if not session.get("user_id"):
-        return redirect(url_for("login"))
-
-    # Sample data until Step 5 reads it from the database.
-    user = {
-        "name": "Demo User",
-        "initials": "DU",
-        "email": "demo@spendly.com",
-        "member_since": "December 2026",
-    }
-    stats = {"total": 5799.00, "count": 8, "top_category": "Bills"}
-    transactions = [
-        {"date": date, "description": description,
-         "category": category, "amount": amount}
-        for date, description, category, amount in (
-            ("2026-12-30", "Groceries", "Food", 980.00),
-            ("2026-12-25", "Miscellaneous", "Other", 150.00),
-            ("2026-12-21", "Clothes", "Shopping", 1299.00),
-            ("2026-12-17", "Movie tickets", "Entertainment", 350.00),
-            ("2026-12-13", "Pharmacy", "Health", 420.00),
-            ("2026-12-09", "Electricity bill", "Bills", 1850.00),
-            ("2026-12-05", "Metro card top-up", "Transport", 500.00),
-            ("2026-12-01", "Lunch", "Food", 250.00),
-        )
-    ]
-    categories = [
-        {"name": "Bills", "amount": 1850.00},
-        {"name": "Shopping", "amount": 1299.00},
-        {"name": "Food", "amount": 1230.00},
-        {"name": "Transport", "amount": 500.00},
-        {"name": "Health", "amount": 420.00},
-        {"name": "Entertainment", "amount": 350.00},
-        {"name": "Other", "amount": 150.00},
-    ]
+    start, end, error = date_range(request.args)
+    categories = get_category_totals(g.user["id"], start, end)
 
     return render_template(
         "profile.html",
-        user=user,
-        stats=stats,
-        transactions=transactions,
+        user=profile_header(g.user),
+        stats=summarise(categories),
+        transactions=get_expenses(g.user["id"], start, end),
         categories=categories,
+        filters=request.args,
+        filtered=bool(start or end),
+        error=error,
     )
 
 
-# ------------------------------------------------------------------ #
-# Placeholder routes — students will implement these                  #
-# ------------------------------------------------------------------ #
-
-@app.route("/expenses/add")
+@app.route("/expenses/add", methods=["GET", "POST"])
+@login_required
 def add_expense():
-    return "Add expense — coming in Step 7"
+    values, error = {"date": datetime.date.today().isoformat()}, None
+
+    if request.method == "POST":
+        check_csrf()
+        values, error = read_expense_form(request.form)
+        if not error:
+            create_expense(g.user["id"], **values)
+            flash("Expense added.", "success")
+            return redirect(url_for("profile"))
+
+    return expense_page("Add expense", "Save expense", values, error)
 
 
-@app.route("/expenses/<int:id>/edit")
-def edit_expense(id):
-    return "Edit expense — coming in Step 8"
+@app.route(f"/expenses/{EXPENSE_ID}/edit", methods=["GET", "POST"])
+@login_required
+def edit_expense(expense_id):
+    expense = get_expense(expense_id, g.user["id"])
+    if expense is None:
+        abort(404)
+
+    values, error = dict(expense), None
+    values["amount"] = f"{expense['amount']:.2f}"
+    values["description"] = expense["description"] or ""
+
+    if request.method == "POST":
+        check_csrf()
+        values, error = read_expense_form(request.form)
+        if not error:
+            if not update_expense(expense_id, g.user["id"], **values):
+                abort(404)
+            flash("Expense updated.", "success")
+            return redirect(url_for("profile"))
+
+    return expense_page("Edit expense", "Save changes", values, error)
 
 
-@app.route("/expenses/<int:id>/delete")
-def delete_expense(id):
-    return "Delete expense — coming in Step 9"
+@app.route(f"/expenses/{EXPENSE_ID}/delete", methods=["POST"])
+@login_required
+def delete_expense(expense_id):
+    check_csrf()
+    if not delete_expense_row(expense_id, g.user["id"]):
+        abort(404)
+    flash("Expense deleted.", "success")
+    return redirect(url_for("profile"))
 
 
 if __name__ == "__main__":

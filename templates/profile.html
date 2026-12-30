@@ -11,7 +11,7 @@
 {% block content %}
 <section class="profile-section">
 
-    {% for message in get_flashed_messages(category_filter=["welcome"]) %}
+    {% for message in get_flashed_messages(category_filter=["welcome", "success"]) %}
     <div class="auth-success" role="status">{{ message }}</div>
     {% endfor %}
 
@@ -24,7 +24,27 @@
                 <span>Member since {{ user.member_since }}</span>
             </p>
         </div>
+        <a href="{{ url_for('add_expense') }}" class="btn-primary profile-add">Add expense</a>
     </header>
+
+    <form class="profile-card profile-filter" method="get" action="{{ url_for('profile') }}">
+        <div class="profile-field">
+            <label class="profile-label" for="from">From</label>
+            <input class="form-input" type="date" id="from" name="from" value="{{ filters.get('from', '') }}">
+        </div>
+        <div class="profile-field">
+            <label class="profile-label" for="to">To</label>
+            <input class="form-input" type="date" id="to" name="to" value="{{ filters.get('to', '') }}">
+        </div>
+        <button type="submit" class="btn-primary">Filter</button>
+        {% if filtered or error %}
+        <a href="{{ url_for('profile') }}" class="btn-ghost">Clear</a>
+        {% endif %}
+    </form>
+
+    {% if error %}
+    <div class="auth-error" role="alert">{{ error }}</div>
+    {% endif %}
 
     <dl class="profile-card profile-summary">
         <div class="profile-total">
@@ -60,8 +80,18 @@
                             <time datetime="{{ item.date }}">{{ item.date|display_date }}</time>
                         </td>
                         <td class="profile-description">
-                            <div>{{ item.description }}</div>
+                            <div>{{ item.description or item.category }}</div>
                             <span class="profile-badge">{{ item.category }}</span>
+                            <div class="profile-actions">
+                                <a href="{{ url_for('edit_expense', expense_id=item.id) }}" class="profile-link"
+                                   aria-label="Edit {{ item.description or item.category }}, {{ item.date|display_date }}">Edit</a>
+                                <form method="post" action="{{ url_for('delete_expense', expense_id=item.id) }}"
+                                      data-confirm="Delete {{ item.description or item.category }} ({{ rupees(item.amount)|trim }})? This cannot be undone.">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="profile-delete"
+                                            aria-label="Delete {{ item.description or item.category }}, {{ item.date|display_date }}">Delete</button>
+                                </form>
+                            </div>
                         </td>
                         <td class="profile-amount">{{ rupees(item.amount) }}</td>
                     </tr>
@@ -69,7 +99,11 @@
                 </tbody>
             </table>
             {% else %}
-            <p class="profile-empty">No transactions yet. Your expenses will appear here once they are recorded.</p>
+            <p class="profile-empty">
+                {% if filtered %}No expenses in these dates.
+                {% else %}No transactions yet. Your expenses will appear here once they are recorded.
+                <a href="{{ url_for('add_expense') }}" class="profile-link">Add your first expense</a>{% endif %}
+            </p>
             {% endif %}
         </div>
 

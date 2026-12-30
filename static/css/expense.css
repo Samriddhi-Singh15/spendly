@@ -1,0 +1,6 @@
+/* Expense form only. Layout and fields come from style.css. */
+
+select.form-input,
+input[type="date"].form-input {
+    min-height: 2.75rem;
+}

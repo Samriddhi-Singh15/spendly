@@ -6,6 +6,16 @@ from werkzeug.security import generate_password_hash
 
 DB_PATH = Path(__file__).resolve().parent.parent / "spendly.db"
 
+CATEGORIES = (
+    "Food",
+    "Transport",
+    "Bills",
+    "Health",
+    "Entertainment",
+    "Shopping",
+    "Other",
+)
+
 
 def get_db():
     """Return a new connection. The caller is responsible for closing it."""
@@ -77,6 +87,105 @@ def get_user_by_email(email):
             "SELECT id, name, email, password_hash FROM users WHERE email = ?",
             (email,),
         ).fetchone()
+    finally:
+        conn.close()
+
+
+def get_user_by_id(user_id):
+    """Return the user row for this id, or None."""
+    conn = get_db()
+    try:
+        return conn.execute(
+            "SELECT id, name, email, created_at FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+    finally:
+        conn.close()
+
+
+def get_expenses(user_id, start=None, end=None):
+    """Return this user's expenses, newest first.
+
+    start and end are optional ISO dates, both inclusive.
+    """
+    conn = get_db()
+    try:
+        return conn.execute(
+            "SELECT id, amount, category, date, description FROM expenses"
+            " WHERE user_id = ?"
+            " AND (? IS NULL OR date >= ?) AND (? IS NULL OR date <= ?)"
+            " ORDER BY date DESC, id DESC",
+            (user_id, start, start, end, end),
+        ).fetchall()
+    finally:
+        conn.close()
+
+
+def get_category_totals(user_id, start=None, end=None):
+    """Return this user's spending per category, largest first."""
+    conn = get_db()
+    try:
+        return conn.execute(
+            "SELECT category AS name, ROUND(SUM(amount), 2) AS amount,"
+            " COUNT(*) AS count FROM expenses WHERE user_id = ?"
+            " AND (? IS NULL OR date >= ?) AND (? IS NULL OR date <= ?)"
+            " GROUP BY category ORDER BY amount DESC, name",
+            (user_id, start, start, end, end),
+        ).fetchall()
+    finally:
+        conn.close()
+
+
+def create_expense(user_id, amount, category, date, description):
+    """Insert an expense for this user and return its id."""
+    conn = get_db()
+    try:
+        with conn:
+            return conn.execute(
+                "INSERT INTO expenses (user_id, amount, category, date, description)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (user_id, amount, category, date, description),
+            ).lastrowid
+    finally:
+        conn.close()
+
+
+def get_expense(expense_id, user_id):
+    """Return the expense if this user owns it, otherwise None."""
+    conn = get_db()
+    try:
+        return conn.execute(
+            "SELECT id, amount, category, date, description FROM expenses"
+            " WHERE id = ? AND user_id = ?",
+            (expense_id, user_id),
+        ).fetchone()
+    finally:
+        conn.close()
+
+
+def update_expense(expense_id, user_id, amount, category, date, description):
+    """Update this user's expense. Return False if they have no such expense."""
+    conn = get_db()
+    try:
+        with conn:
+            return conn.execute(
+                "UPDATE expenses SET amount = ?, category = ?, date = ?,"
+                " description = ? WHERE id = ? AND user_id = ?",
+                (amount, category, date, description, expense_id, user_id),
+            ).rowcount == 1
+    finally:
+        conn.close()
+
+
+def delete_expense(expense_id, user_id):
+    """Delete this user's expense. Return False if they have no such expense."""
+    conn = get_db()
+    try:
+        with conn:
+            return conn.execute(
+                "DELETE FROM expenses WHERE id = ? AND user_id = ?",
+                (expense_id, user_id),
+            ).rowcount == 1
     finally:
         conn.close()
 

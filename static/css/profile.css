@@ -9,7 +9,8 @@
     gap: 1.5rem;
 }
 
-.profile-section .auth-success {
+.profile-section .auth-success,
+.profile-section .auth-error {
     margin: 0;
     overflow-wrap: anywhere;
 }
@@ -22,7 +23,34 @@
     padding: 1.5rem;
 }
 
+.profile-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 1rem;
+}
+
+.profile-field {
+    display: grid;
+    flex: 1 1 10rem;
+    max-width: 14rem;
+}
+
+.profile-add { margin-left: auto; white-space: nowrap; }
+
+.profile-link {
+    color: var(--accent);
+    font-weight: 500;
+    text-decoration: underline;
+}
+
+.profile-filter button { line-height: inherit; }
+
+/* Lets the button wrap before the name leaves the avatar's side. */
+.profile-user .profile-identity { flex: 1 1 12rem; }
+
 .profile-user {
+    flex-wrap: wrap;
     display: flex;
     align-items: center;
     gap: 1rem;
@@ -148,6 +176,25 @@
     color: var(--accent);
     font-size: 0.75rem;
     font-weight: 600;
+}
+
+.profile-actions {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 0.25rem;
+    font-size: 0.8rem;
+}
+
+.profile-delete {
+    border: none;
+    background: none;
+    padding: 0;
+    font: inherit;
+    font-weight: 500;
+    color: var(--danger);
+    text-decoration: underline;
+    cursor: pointer;
 }
 
 .profile-empty {

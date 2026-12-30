@@ -1,1 +1,7 @@
-// main.js — students will add JavaScript here as features are built
+// Ask before sending any form marked with data-confirm.
+document.addEventListener("submit", (event) => {
+    const message = event.target.dataset.confirm;
+    if (message && !window.confirm(message)) {
+        event.preventDefault();
+    }
+});
