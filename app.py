@@ -25,8 +25,8 @@ with app.app_context():
 
 @app.after_request
 def no_store_auth_pages(response):
-    # Stop the Back button showing a saved sign-in or register form.
-    if request.endpoint in ("login", "register"):
+    # Stop the Back button showing a saved form or profile page.
+    if request.endpoint in ("login", "register", "profile"):
         response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -115,14 +115,55 @@ def privacy():
     return render_template("privacy.html")
 
 
+@app.route("/profile")
+def profile():
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+
+    # Sample data until Step 5 reads it from the database.
+    user = {
+        "name": "Demo User",
+        "initials": "DU",
+        "email": "demo@spendly.com",
+        "member_since": "December 2026",
+    }
+    stats = {"total": 5799.00, "count": 8, "top_category": "Bills"}
+    transactions = [
+        {"date": date, "description": description,
+         "category": category, "amount": amount}
+        for date, description, category, amount in (
+            ("2026-12-30", "Groceries", "Food", 980.00),
+            ("2026-12-25", "Miscellaneous", "Other", 150.00),
+            ("2026-12-21", "Clothes", "Shopping", 1299.00),
+            ("2026-12-17", "Movie tickets", "Entertainment", 350.00),
+            ("2026-12-13", "Pharmacy", "Health", 420.00),
+            ("2026-12-09", "Electricity bill", "Bills", 1850.00),
+            ("2026-12-05", "Metro card top-up", "Transport", 500.00),
+            ("2026-12-01", "Lunch", "Food", 250.00),
+        )
+    ]
+    categories = [
+        {"name": "Bills", "amount": 1850.00},
+        {"name": "Shopping", "amount": 1299.00},
+        {"name": "Food", "amount": 1230.00},
+        {"name": "Transport", "amount": 500.00},
+        {"name": "Health", "amount": 420.00},
+        {"name": "Entertainment", "amount": 350.00},
+        {"name": "Other", "amount": 150.00},
+    ]
+
+    return render_template(
+        "profile.html",
+        user=user,
+        stats=stats,
+        transactions=transactions,
+        categories=categories,
+    )
+
+
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
-
-@app.route("/profile")
-def profile():
-    return "Profile page — coming in Step 4"
-
 
 @app.route("/expenses/add")
 def add_expense():
