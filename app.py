@@ -22,11 +22,13 @@ from database.db import (
     create_expense,
     create_user,
     get_category_totals,
+    get_expense,
     get_expenses,
     get_user_by_email,
     get_user_by_id,
     init_db,
     seed_db,
+    update_expense,
 )
 
 app = Flask(__name__)
@@ -35,6 +37,8 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 MAX_AMOUNT = 10_000_000
 MAX_DESCRIPTION = 200
+# The largest id SQLite can hold; anything longer is a plain 404.
+EXPENSE_ID = "<int(max=9223372036854775807):expense_id>"
 
 with app.app_context():
     init_db()
@@ -44,7 +48,7 @@ with app.app_context():
 @app.after_request
 def no_store_auth_pages(response):
     # Stop the Back button showing a saved form or profile page.
-    if request.endpoint in ("login", "register", "profile", "add_expense"):
+    if request.endpoint in ("login", "register", "profile", "add_expense", "edit_expense"):
         response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -300,9 +304,27 @@ def add_expense():
     return expense_page("Add expense", "Save expense", values, error)
 
 
-@app.route("/expenses/<int:id>/edit")
-def edit_expense(id):
-    return "Edit expense — coming in Step 8"
+@app.route(f"/expenses/{EXPENSE_ID}/edit", methods=["GET", "POST"])
+@login_required
+def edit_expense(expense_id):
+    expense = get_expense(expense_id, g.user["id"])
+    if expense is None:
+        abort(404)
+
+    values, error = dict(expense), None
+    values["amount"] = f"{expense['amount']:.2f}"
+    values["description"] = expense["description"] or ""
+
+    if request.method == "POST":
+        check_csrf()
+        values, error = read_expense_form(request.form)
+        if not error:
+            if not update_expense(expense_id, g.user["id"], **values):
+                abort(404)
+            flash("Expense updated.", "success")
+            return redirect(url_for("profile"))
+
+    return expense_page("Edit expense", "Save changes", values, error)
 
 
 @app.route("/expenses/<int:id>/delete")

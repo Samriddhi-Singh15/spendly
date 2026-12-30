@@ -173,6 +173,14 @@
     font-weight: 600;
 }
 
+.profile-actions {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 0.25rem;
+    font-size: 0.8rem;
+}
+
 .profile-empty {
     font-size: 0.9rem;
     color: var(--ink-muted);
