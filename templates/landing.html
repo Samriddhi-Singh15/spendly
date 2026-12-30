@@ -19,7 +19,11 @@
         on budget — without the spreadsheet headache.
     </p>
     <div class="lp-actions">
+        {% if session.get('user_id') %}
+        <a href="{{ url_for('profile') }}" class="lp-btn">Go to my profile</a>
+        {% else %}
         <a href="{{ url_for('register') }}" class="lp-btn">Create free account</a>
+        {% endif %}
         <a href="#how-it-works" class="lp-btn" id="video-open">See how it works</a>
     </div>
 
@@ -34,7 +38,7 @@
             <div class="lp-stat">
                 <span class="lp-stat-label">Budget left</span>
                 <span class="lp-stat-value">₹6,760</span>
-                <span class="lp-stat-note lp-good">43% remaining</span>
+                <span class="lp-stat-note lp-good">27% remaining</span>
             </div>
             <div class="lp-stat">
                 <span class="lp-stat-label">Transactions</span>
@@ -97,7 +101,11 @@
     <div class="cta-inner">
         <h2 class="cta-title">Ready to take control?</h2>
         <p class="cta-body">Join thousands of people who track their expenses with Spendly.</p>
+        {% if session.get('user_id') %}
+        <a href="{{ url_for('profile') }}" class="btn-primary">Go to my profile</a>
+        {% else %}
         <a href="{{ url_for('register') }}" class="btn-primary">Create free account</a>
+        {% endif %}
     </div>
 </section>
 

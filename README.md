@@ -46,11 +46,10 @@ The tests use a temporary database and do not change `spendly.db`.
 
 ## Screenshots
 
-Save images in `docs/screenshots/` and link them here, for example:
-`![Profile page](docs/screenshots/profile.png)`
+### Home page
 
-| Page | Screenshot |
-|---|---|
-| Profile | _to be added_ |
-| Add expense | _to be added_ |
-| Edit expense | _to be added_ |
+![Spendly home page](docs/screenshots/home.png)
+
+### Profile page
+
+![Profile page with total spent, date filter and transactions](docs/screenshots/profile.png)
