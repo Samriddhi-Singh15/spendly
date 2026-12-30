@@ -21,6 +21,7 @@ from database.db import (
     CATEGORIES,
     create_expense,
     create_user,
+    delete_expense as delete_expense_row,
     get_category_totals,
     get_expense,
     get_expenses,
@@ -284,10 +285,6 @@ def profile():
     )
 
 
-# ------------------------------------------------------------------ #
-# Placeholder routes — students will implement these                  #
-# ------------------------------------------------------------------ #
-
 @app.route("/expenses/add", methods=["GET", "POST"])
 @login_required
 def add_expense():
@@ -327,9 +324,14 @@ def edit_expense(expense_id):
     return expense_page("Edit expense", "Save changes", values, error)
 
 
-@app.route("/expenses/<int:id>/delete")
-def delete_expense(id):
-    return "Delete expense — coming in Step 9"
+@app.route(f"/expenses/{EXPENSE_ID}/delete", methods=["POST"])
+@login_required
+def delete_expense(expense_id):
+    check_csrf()
+    if not delete_expense_row(expense_id, g.user["id"]):
+        abort(404)
+    flash("Expense deleted.", "success")
+    return redirect(url_for("profile"))
 
 
 if __name__ == "__main__":

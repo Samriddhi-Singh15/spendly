@@ -85,6 +85,12 @@
                             <div class="profile-actions">
                                 <a href="{{ url_for('edit_expense', expense_id=item.id) }}" class="profile-link"
                                    aria-label="Edit {{ item.description or item.category }}, {{ item.date|display_date }}">Edit</a>
+                                <form method="post" action="{{ url_for('delete_expense', expense_id=item.id) }}"
+                                      data-confirm="Delete {{ item.description or item.category }} ({{ rupees(item.amount)|trim }})? This cannot be undone.">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="profile-delete"
+                                            aria-label="Delete {{ item.description or item.category }}, {{ item.date|display_date }}">Delete</button>
+                                </form>
                             </div>
                         </td>
                         <td class="profile-amount">{{ rupees(item.amount) }}</td>

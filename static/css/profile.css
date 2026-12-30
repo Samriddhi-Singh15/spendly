@@ -44,6 +44,11 @@
     text-decoration: underline;
 }
 
+.profile-filter button { line-height: inherit; }
+
+/* Lets the button wrap before the name leaves the avatar's side. */
+.profile-user .profile-identity { flex: 1 1 12rem; }
+
 .profile-user {
     flex-wrap: wrap;
     display: flex;
@@ -179,6 +184,17 @@
     gap: 1rem;
     margin-top: 0.25rem;
     font-size: 0.8rem;
+}
+
+.profile-delete {
+    border: none;
+    background: none;
+    padding: 0;
+    font: inherit;
+    font-weight: 500;
+    color: var(--danger);
+    text-decoration: underline;
+    cursor: pointer;
 }
 
 .profile-empty {

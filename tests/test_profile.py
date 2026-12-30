@@ -17,6 +17,8 @@ def profile_html(client, **credentials):
 
 
 def amounts(html):
+    """The amounts shown on the page, leaving out the delete prompts."""
+    html = re.sub(r'data-confirm="[^"]*"', "", html)
     return [float(a.replace(",", "")) for a in re.findall(r"₹([\d,]+\.\d\d)", html)]
 
 

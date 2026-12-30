@@ -60,7 +60,9 @@ def test_session_holds_only_user_id_and_name(client):
     client.get("/profile")  # consume the flashed welcome message
 
     user = database.db.get_user_by_email(DEMO_EMAIL)
-    assert session_data(client) == {"user_id": user["id"], "user_name": "Demo User"}
+    data = session_data(client)
+    assert data.pop("csrf_token")  # made for the profile page's delete forms
+    assert data == {"user_id": user["id"], "user_name": "Demo User"}
 
 
 def test_new_account_can_sign_in(client):
